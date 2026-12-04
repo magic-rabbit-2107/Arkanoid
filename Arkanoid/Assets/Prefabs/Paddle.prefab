@@ -197,6 +197,7 @@ MonoBehaviour:
   movementSpeed: 25
   leftLimit: -3.75
   rightLimit: 3.75
+  _bulletPrefab: {fileID: 4899247621164958086, guid: e04411432164f46089e8b868432ea306, type: 3}
 --- !u!114 &3168835563197672493
 MonoBehaviour:
   m_ObjectHideFlags: 0
