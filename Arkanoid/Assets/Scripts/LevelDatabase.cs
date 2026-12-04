@@ -18,4 +18,6 @@ public class LevelDatabase : ScriptableObject
     public AudioClip expandSound;
 
     public AudioClip gameOverSound;
+
+    public AudioClip laserSound;
 }
