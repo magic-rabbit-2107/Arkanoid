@@ -7,7 +7,9 @@ public enum PowerUpType
     LongPaddle,
     Catch,
 
-    MultiBall
+    MultiBall,
+
+    Shooter
 }
 public class PowerUpChance
 {
