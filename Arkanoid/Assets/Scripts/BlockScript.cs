@@ -99,6 +99,13 @@ public class BlockScript : MonoBehaviour
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
+        
+        RegisterHit();
+
+    }
+
+    private void RegisterHit()
+    {
         _numHits += 1;
 
         if (_numHits < _numberOfHits)
@@ -117,11 +124,18 @@ public class BlockScript : MonoBehaviour
             Destroy(gameObject);
 
             
-            // ReleasePowerUp();
+            ReleasePowerUp();
 
         }
+    }
 
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (collision.CompareTag("Bullet"))
+        {
+           RegisterHit();
 
+        }
     }
 
     private void ReleasePowerUp()
