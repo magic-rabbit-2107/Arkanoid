@@ -9,7 +9,11 @@ public enum PlayerState
 
     PLAYING,
 
-    DEATH
+    DEATH,
+
+    EXPAND,
+
+    SHOOTING
 }
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -40,11 +44,22 @@ public class PlayerController : MonoBehaviour
 
     private PaddleColliderData _initialColliderData;
 
+    [SerializeField] private GameObject _bulletPrefab; 
+
+    private List<GameObject> _bulletPool = new List<GameObject>();
+
+    /// <summary>
+    /// Reference to the AudioSource component used to play sound effects.
+    /// </summary>
+    private AudioSource _audioSource;
+
     private void Awake()
     {
         _boxCollider = GetComponent<BoxCollider2D>();
 
         _initialColliderData = new PaddleColliderData(_boxCollider);
+
+        _audioSource = GetComponent<AudioSource>();
 
         initRigidBody();
 
@@ -52,8 +67,11 @@ public class PlayerController : MonoBehaviour
 
         _arena = FindFirstObjectByType<Arena>();
 
+        CreateBulletPool();
 
     }
+
+
 
     private void initRigidBody()
     {
@@ -65,6 +83,20 @@ public class PlayerController : MonoBehaviour
         _rigidBody.constraints = RigidbodyConstraints2D.FreezePositionY | RigidbodyConstraints2D.FreezeRotation;
         _rigidBody.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         _rigidBody.interpolation = RigidbodyInterpolation2D.Interpolate;
+    }
+
+    /// <summary>
+    /// Initialises the bullet object pool by creating 10 pairs of bullets.
+    /// Each pair consists of one left-side bullet and one right-side bullet.
+    /// All bullets are initially inactive and stored in the pool
+    /// until they are needed by the player.
+    /// </summary>
+    private void CreateBulletPool()
+    {
+        for (int i = 0; i < 10; i++)
+        {
+            AddBullets();
+        }
     }
 
     private void Start()
@@ -132,6 +164,15 @@ public class PlayerController : MonoBehaviour
 
         bool spacePressed = Input.GetKeyDown(KeyCode.Space);
 
+        if (spacePressed && _playerState == PlayerState.SHOOTING)
+        {
+            
+            FireBullets();
+
+            return;
+        }
+
+
         if (spacePressed && _currentBall != null)
         {
             if (!_currentBall.IsLaunched)
@@ -140,6 +181,63 @@ public class PlayerController : MonoBehaviour
             }
         }
     }
+
+    /// <summary>
+    /// Fires a pair of bullets from the player's paddle.
+    /// Checks the bullet pool for inactive bullets and creates
+    /// additional bullets if none are available.
+    /// </summary>
+    private void FireBullets()
+    {
+
+
+        List<GameObject> availableBullets = GetInactiveBullets();
+
+        int numBulletsAvailable = availableBullets.Count;
+
+        if (numBulletsAvailable == 0)
+        {
+            AddBullets();
+
+            availableBullets = GetInactiveBullets();
+        }
+
+        ActivateBullets(availableBullets);
+    }
+
+    /// <summary>
+    /// Retrieves all inactive bullets currently stored in the bullet pool.
+    /// These bullets are available to be reused.
+    /// </summary>
+    /// <returns>
+    /// A list containing all inactive bullet GameObjects.
+    /// </returns>
+    private List<GameObject> GetInactiveBullets()
+    {
+        return _bulletPool.FindAll(bullet => { return !bullet.activeInHierarchy;});
+    }
+
+    /// <summary>
+    /// Activates the available bullets, positions them at their
+    /// respective spawn locations and plays the laser firing sound.
+    /// </summary>
+    /// <param name="availableBullets">
+    /// A list of inactive bullets that are ready to be activated.
+    /// </param>
+    private void ActivateBullets(List<GameObject> availableBullets)
+    {
+        _arena.playLaserSound();
+    
+        foreach (GameObject bullet in availableBullets)
+            {
+                Bullet bulletScript = bullet.GetComponent<Bullet>();
+
+                Vector2 spawnPosition = GetBulletSpawnPosition(bulletScript.FireLeft);
+
+                bulletScript.Activate(spawnPosition);
+            }
+    }
+
 
     public void SetBall(Ball ball)
     {
@@ -182,6 +280,19 @@ public class PlayerController : MonoBehaviour
 
         _animator.SetTrigger("Expand");
         _animator.speed = 1f;
+    }
+    /// <summary>
+    /// Activates the shooter's power-up mode.
+    /// Changes the player's state to SHOOTING and triggers
+    /// the shooter animation at an increased playback speed.
+    /// </summary>
+    public void ActivateShooter()
+    {
+        _playerState = PlayerState.SHOOTING;
+
+
+        _animator.SetTrigger("Shooter");
+        _animator.speed = 2f;
     }
 
     private void ExpandPaddleCollider()
@@ -270,7 +381,84 @@ public bool AnimationStateCompleted(string stateName)
     }
 
     return false;
-}
+    }
+
+    /// <summary>
+    /// Creates a pair of bullets for the player's shooting ability.
+    /// One bullet is assigned to the left firing position and
+    /// the other to the right firing position.
+    /// </summary>
+    private void AddBullets()
+    {
+        AddLeftBullet();
+        AddRightBullet();
+    }
+
+    /// <summary>
+    /// Creates a bullet assigned to the left side of the paddle.
+    /// </summary>
+    private void AddLeftBullet()
+    {
+        AddBullet(true);
+
+    }
+
+    /// <summary>
+    /// Creates a bullet assigned to the right side of the paddle.
+    /// </summary>
+    private void AddRightBullet()
+    {
+        AddBullet(false);
+    }
+
+
+    /// <summary>
+    /// Instantiates a bullet, assigns its firing direction,
+    /// parents it to the arena and adds it to the bullet pool.
+    /// The bullet is initially deactivated until it is needed.
+    /// </summary>
+    /// <param name="fireLeft">
+    /// True if the bullet belongs to the left firing position;
+    /// false if it belongs to the right firing position.
+    /// </param>
+    private void AddBullet(bool fireLeft)
+    {
+        Vector2 spawnPosition = GetBulletSpawnPosition(fireLeft);
+
+        GameObject bullet = Instantiate(_bulletPrefab, spawnPosition, Quaternion.identity);
+
+        Bullet bulletScript = bullet.GetComponent<Bullet>();
+
+        bulletScript.FireLeft = fireLeft;
+
+        bullet.transform.SetParent(_arena.transform, true);
+
+        bullet.transform.localScale = new Vector3(1f, 1f, 1f);
+
+        bullet.SetActive(false);
+
+        _bulletPool.Add(bullet);
+    }
+
+    /// <summary>
+    /// Calculates the spawn position of a bullet relative to the paddle.
+    /// Uses the paddle's width to determine the horizontal offset
+    /// and places the bullet slightly above the paddle.
+    /// </summary>
+    /// <param name="fireLeft">
+    /// Determines whether the bullet should spawn on the left
+    /// or right side of the paddle.
+    /// </param>
+    /// <returns>
+    /// The calculated world position where the bullet should spawn.
+    /// </returns>
+    private Vector2 GetBulletSpawnPosition(bool fireLeft)
+    {
+        float paddleWidth = _boxCollider.bounds.size.x;
+        float offset = paddleWidth * 0.2f * (fireLeft ? - 1 : 1);
+
+        return _rigidBody.position + new Vector2(offset, 0.35f);
+    }
 
     public PlayerState PlayerState
     {
