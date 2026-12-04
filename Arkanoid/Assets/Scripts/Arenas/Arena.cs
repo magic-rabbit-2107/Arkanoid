@@ -510,6 +510,11 @@ public abstract class Arena : MonoBehaviour
         _audioSource.PlayOneShot(this._database.gameOverSound);
     }
 
+    public void playLaserSound()
+    {
+        _audioSource.PlayOneShot(this._database.laserSound);
+    }
+
     public bool gameOverMessageIsShown()
     {
         return _gameOverObject.activeSelf;
